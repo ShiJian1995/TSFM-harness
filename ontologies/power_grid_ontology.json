@@ -1,0 +1,91 @@
+{
+  "name": "european_power_and_energy_ontology",
+  "version": "4.0",
+  "description": "4-Pillar scenario-grounded operational ontology (Physics P, Topology T, Rules R, Multi-Scale Memory M) for European power load, renewable generation (solar/wind), electricity spot prices, and transformer equipment forecasting.",
+  "calendar_profile": "eu_fixed_and_computus",
+  "asset_physics": {
+    "Load": {
+      "non_negative": true,
+      "night_zero": false,
+      "max_hourly_ramp_ratio": 0.35
+    },
+    "Wind": {
+      "non_negative": true,
+      "night_zero": false,
+      "max_hourly_ramp_ratio": 0.55
+    },
+    "Solar": {
+      "non_negative": true,
+      "night_zero": true,
+      "max_hourly_ramp_ratio": 0.70
+    },
+    "Price": {
+      "non_negative": false,
+      "night_zero": false,
+      "max_hourly_ramp_ratio": 2.50
+    },
+    "Equipment": {
+      "non_negative": false,
+      "night_zero": false,
+      "max_hourly_ramp_ratio": 0.30
+    }
+  },
+  "spatial_topology": {
+    "DE_Load": ["FR_Load", "NL_Load", "SE_Load", "ES_Load"],
+    "ES_Load": ["FR_Load", "DE_Load"],
+    "FR_Load": ["DE_Load", "ES_Load", "NL_Load"],
+    "NL_Load": ["DE_Load", "FR_Load"],
+    "SE_Load": ["DE_Load", "NL_Load"],
+    "DE_Load_DriftFault": ["FR_Load", "NL_Load", "SE_Load"],
+    "DE_Wind": ["DK_Wind", "DE_Wind_Offshore"],
+    "DK_Wind": ["DE_Wind", "DE_Wind_Offshore"],
+    "DE_Wind_Offshore": ["DE_Wind", "DK_Wind"],
+    "DE_Solar": ["BE_Solar", "PT_Solar"],
+    "BE_Solar": ["DE_Solar", "PT_Solar"],
+    "PT_Solar": ["BE_Solar", "DE_Solar"],
+    "DK_1_Price": ["SE_3_Price"],
+    "SE_3_Price": ["DK_1_Price"],
+    "ETTm2_OT": []
+  },
+  "similarity_dimensions": {
+    "Load": {
+      "active_dims": ["intra_day_recent", "weekly_same_dow", "monthly_seasonal", "yearly_cross_year"],
+      "weather_keys": [],
+      "top_k": 7
+    },
+    "Solar": {
+      "active_dims": ["intra_day_recent", "monthly_seasonal", "yearly_cross_year"],
+      "weather_keys": [],
+      "top_k": 7
+    },
+    "Wind": {
+      "active_dims": ["intra_day_recent"],
+      "weather_keys": [],
+      "top_k": 7
+    },
+    "Price": {
+      "active_dims": ["intra_day_recent", "weekly_same_dow", "yearly_cross_year"],
+      "weather_keys": [],
+      "top_k": 7
+    },
+    "Equipment": {
+      "active_dims": ["intra_day_recent", "monthly_seasonal", "yearly_cross_year"],
+      "weather_keys": [],
+      "top_k": 7
+    }
+  },
+  "input_contract": {
+    "horizon_hours": 24,
+    "observation_delay_hours": 27,
+    "cold_start_days": 7,
+    "zero_gate_threshold": 1.0,
+    "zero_gate_channels": {}
+  },
+  "feature_transforms": {
+    "Load": [],
+    "Wind": [],
+    "Solar": [],
+    "Price": [],
+    "Equipment": []
+  }
+}

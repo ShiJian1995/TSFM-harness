@@ -1,0 +1,127 @@
+{
+  "experiment_name": "energy_tsfm_harness_benchmark_v2_15datasets",
+  "domain": "power_and_energy_forecasting",
+  "dataset": {
+    "name": "OPSD 2020-10-06 + ETTm2 (Multi-Country Load, Wind, Solar, Electricity Price & Transformer Oil Temp)",
+    "source_path": "data/raw/time_series_60min_singleindex.csv",
+    "ettm2_path": "data/raw/ETT-small/ETTm2.csv",
+    "series": {
+      "DE_Load": {
+        "column": "DE_load_actual_entsoe_transparency",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Load"
+      },
+      "ES_Load": {
+        "column": "ES_load_actual_entsoe_transparency",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Load"
+      },
+      "FR_Load": {
+        "column": "FR_load_actual_entsoe_transparency",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Load"
+      },
+      "NL_Load": {
+        "column": "NL_load_actual_entsoe_transparency",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Load"
+      },
+      "SE_Load": {
+        "column": "SE_load_actual_entsoe_transparency",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Load"
+      },
+      "DE_Wind": {
+        "column": "DE_wind_generation_actual",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Wind"
+      },
+      "DK_Wind": {
+        "column": "DK_wind_generation_actual",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Wind"
+      },
+      "DE_Wind_Offshore": {
+        "column": "DE_wind_offshore_generation_actual",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Wind"
+      },
+      "DE_Solar": {
+        "column": "DE_solar_generation_actual",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Solar"
+      },
+      "BE_Solar": {
+        "column": "BE_solar_generation_actual",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Solar"
+      },
+      "PT_Solar": {
+        "column": "PT_solar_generation_actual",
+        "unit": "MW",
+        "non_negative": true,
+        "type": "Solar"
+      },
+      "DK_1_Price": {
+        "column": "DK_1_price_day_ahead",
+        "unit": "EUR/MWh",
+        "non_negative": false,
+        "type": "Price"
+      },
+      "SE_3_Price": {
+        "column": "SE_3_price_day_ahead",
+        "unit": "EUR/MWh",
+        "non_negative": false,
+        "type": "Price"
+      }
+    }
+  },
+  "forecasting_clock": {
+    "frequency": "1H",
+    "issue_hour_utc": 0,
+    "horizon_hours": 24,
+    "context_hours_cold_start_initial": 168,
+    "context_hours_max": 512,
+    "observation_delay_hours": 27,
+    "maturity_hours_from_origin": 51,
+    "evaluation_start": "2018-01-01T00:00:00Z",
+    "evaluation_end": "2019-12-31T00:00:00Z",
+    "cold_start_windows_days": [14, 30],
+    "worst_window_days": 28
+  },
+  "stress_test": {
+    "name": "DE_Load_DriftFault",
+    "base_series": "DE_Load",
+    "drift_start_day": 180,
+    "drift_scale_factor": 1.12,
+    "fault_spike_days": [60, 120, 240, 360, 480, 600],
+    "fault_spike_multiplier": 1.45,
+    "description": "Simulates F5 structural load shift (+12% after day 180) combined with F1 transient telemetry spikes (+45% on 6 isolated days) in observed inputs/feedback while scoring against true shifted targets."
+  },
+  "backbones": [
+    "amazon/chronos-2",
+    "google/timesfm-2.5-200m-pytorch",
+    "google/timesfm-3.0-pytorch"
+  ],
+  "quantiles": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+  "metrics": [
+    "MAE",
+    "RMSE",
+    "MASE",
+    "CRPS_approx",
+    "ColdStart14d_MAE",
+    "ColdStart30d_MAE",
+    "Worst28d_MAE",
+    "Negative_Adaptation_Rate_vs_Frozen"
+  ]
+}

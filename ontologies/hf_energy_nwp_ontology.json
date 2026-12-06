@@ -1,0 +1,117 @@
+{
+  "name": "hf_public_energy_nwp_ontology",
+  "version": "4.0",
+  "description": "4-Pillar scenario-grounded operational ontology (Physics P, Topology T, Rules R, Multi-Scale Memory M) for OpenSTEF/Liander2024 Dutch DSO NWP nodes and AutoGluon FEV energy+weather benchmarks.",
+  "calendar_profile": "eu_fixed_and_computus",
+  "asset_physics": {
+    "Load": {
+      "non_negative": false,
+      "night_zero": false,
+      "max_hourly_ramp_ratio": 0.65
+    },
+    "Wind": {
+      "non_negative": true,
+      "night_zero": false,
+      "max_hourly_ramp_ratio": 0.65
+    },
+    "Solar": {
+      "non_negative": true,
+      "night_zero": true,
+      "max_hourly_ramp_ratio": 0.75
+    },
+    "Price": {
+      "non_negative": false,
+      "night_zero": false,
+      "max_hourly_ramp_ratio": 2.50
+    },
+    "Equipment": {
+      "non_negative": false,
+      "night_zero": false,
+      "max_hourly_ramp_ratio": 0.30
+    }
+  },
+  "spatial_topology": {
+    "Liander_Solar_Westwoud": ["Liander_Solar_Oosterwolde", "Liander_Solar_Rotterdam"],
+    "Liander_Solar_Oosterwolde": ["Liander_Solar_Westwoud", "Liander_Solar_Rotterdam"],
+    "Liander_Solar_Rotterdam": ["Liander_Solar_Westwoud", "Liander_Solar_Oosterwolde"],
+    "Liander_Wind_Dronten": ["Liander_Wind_Opmeer", "Liander_Wind_Leeuwarden"],
+    "Liander_Wind_Opmeer": ["Liander_Wind_Dronten", "Liander_Wind_Leeuwarden"],
+    "Liander_Wind_Leeuwarden": ["Liander_Wind_Dronten", "Liander_Wind_Opmeer"],
+    "Liander_Feeder_Edam": ["Liander_Feeder_Eibergen", "Liander_Feeder_Naarden"],
+    "Liander_Feeder_Eibergen": ["Liander_Feeder_Edam", "Liander_Feeder_Naarden"],
+    "Liander_Feeder_Naarden": ["Liander_Feeder_Edam", "Liander_Feeder_Eibergen"],
+    "FEV_Solar_Weather": [],
+    "FEV_GEFCom14_Load": [],
+    "FEV_EPF_DE_Price": [],
+    "FEV_EPF_BE_Price": ["FEV_EPF_FR_Price", "FEV_EPF_DE_Price"],
+    "FEV_EPF_FR_Price": ["FEV_EPF_BE_Price", "FEV_EPF_DE_Price"],
+    "FEV_EPF_NP_Price": ["FEV_EPF_DE_Price"],
+    "ETTh1_OT": [],
+    "ETTh2_OT": [],
+    "Wind_Opmeer_FreezeFault": ["Liander_Wind_Dronten", "Liander_Wind_Leeuwarden"],
+    "Solar_Westwoud_SpikeFault": ["Liander_Solar_Oosterwolde", "Liander_Solar_Rotterdam"]
+  },
+  "similarity_dimensions": {
+    "Load": {
+      "active_dims": ["intra_day_recent", "weekly_same_dow", "monthly_seasonal", "weather_analog_day", "yearly_cross_year"],
+      "weather_keys": ["temperature_2m", "airtemperature", "shortwave_radiation", "cloud_cover", "relative_humidity_2m"],
+      "top_k": 7
+    },
+    "Solar": {
+      "active_dims": ["intra_day_recent", "monthly_seasonal", "weather_analog_day", "yearly_cross_year"],
+      "weather_keys": ["shortwave_radiation", "global_horizontal_irradiance", "direct_radiation", "diffuse_radiation", "cloud_cover", "clouds_all", "temperature_2m", "temp"],
+      "top_k": 7
+    },
+    "Wind": {
+      "active_dims": ["intra_day_recent", "weather_analog_day"],
+      "weather_keys": ["wind_speed_80m", "wind_speed_10m", "wind_direction_10m", "surface_pressure", "temperature_2m"],
+      "top_k": 7
+    },
+    "Price": {
+      "active_dims": ["intra_day_recent", "weekly_same_dow", "weather_analog_day", "yearly_cross_year"],
+      "weather_keys": ["Ampirion_Load_Forecast", "PV_Wind_Forecast", "System_load_forecast", "Generation_forecast", "Grid_load_forecast", "Wind_power_forecast"],
+      "top_k": 7
+    },
+    "Equipment": {
+      "active_dims": ["intra_day_recent", "monthly_seasonal", "yearly_cross_year"],
+      "weather_keys": [],
+      "top_k": 7
+    }
+  },
+  "input_contract": {
+    "horizon_hours": 24,
+    "observation_delay_hours": 27,
+    "cold_start_days": 7,
+    "zero_gate_threshold": 1.0,
+    "zero_gate_channels": {
+      "Solar": ["shortwave_radiation", "global_horizontal_irradiance", "direct_radiation"]
+    }
+  },
+  "feature_transforms": {
+    "Wind": [
+      {"op": "power", "col": ["wind_speed_80m", "wind_speed_10m"], "exp": 2.0},
+      {"op": "power", "col": ["wind_speed_80m", "wind_speed_10m"], "exp": 3.0},
+      {"op": "diff", "a": ["wind_speed_80m"], "b": ["wind_speed_10m"], "clamp_nonneg": true},
+      {"op": "power_scale", "a": ["wind_speed_80m", "wind_speed_10m"], "b": ["surface_pressure"], "exp": 3.0, "denom": 1013.25},
+      {"op": "sin_cos_deg", "col": ["wind_direction_10m"]}
+    ],
+    "Solar": [
+      {"op": "power", "col": ["shortwave_radiation", "global_horizontal_irradiance"], "exp": 2.0},
+      {"op": "linear_derate", "a": ["shortwave_radiation", "global_horizontal_irradiance"], "b": ["temperature_2m", "temp"], "coef": 0.004, "ref": 25.0},
+      {"op": "ratio", "num": ["diffuse_radiation"], "den": ["shortwave_radiation", "global_horizontal_irradiance"], "eps": 10.0, "clip_lo": 0.0, "clip_hi": 1.5, "clamp_den_nonneg": true},
+      {"op": "product_inv_pct", "a": ["shortwave_radiation", "global_horizontal_irradiance"], "b": ["cloud_cover", "clouds_all"]}
+    ],
+    "Load": [
+      {"op": "hinge_low", "col": ["temperature_2m", "airtemperature"], "threshold": 18.0},
+      {"op": "hinge_high", "col": ["temperature_2m", "airtemperature"], "threshold": 22.0},
+      {"op": "square_celsius", "col": ["temperature_2m", "airtemperature"]},
+      {"op": "hinge_low_wknd", "col": ["temperature_2m", "airtemperature"], "threshold": 18.0}
+    ],
+    "Price": [
+      {"op": "diff", "a": ["Ampirion_Load_Forecast", "System_load_forecast", "Grid_load_forecast"], "b": ["PV_Wind_Forecast", "Generation_forecast", "Wind_power_forecast"]},
+      {"op": "diff_power", "a": ["Ampirion_Load_Forecast", "System_load_forecast", "Grid_load_forecast"], "b": ["PV_Wind_Forecast", "Generation_forecast", "Wind_power_forecast"], "exp": 2.0},
+      {"op": "ratio", "num": ["PV_Wind_Forecast", "Generation_forecast", "Wind_power_forecast"], "den": ["Ampirion_Load_Forecast", "System_load_forecast", "Grid_load_forecast"], "eps": 1.0, "clip_lo": -1.0, "clip_hi": 2.0}
+    ],
+    "Equipment": []
+  }
+}

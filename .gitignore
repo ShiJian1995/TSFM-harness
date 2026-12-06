@@ -1,0 +1,46 @@
+# Byte-compiled / Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Large experiment caches, binary traces, and model checkpoints
+results/*.pt
+results/*.npz
+results/*.parquet
+results/*.pkl
+results/traces*/
+results/*cache*/
+*.ckpt
+*.safetensors
+*.bin
+
+# Generated figures & temporary artifacts
+figures/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
+
+# IDE / editor files
+.vscode/
+.idea/
+
+# Double-blind manuscript files (never commit before acceptance)
+manuscript*/
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.synctex.gz
