@@ -424,26 +424,32 @@ class LayaContinualControllerV2:
         use_repr_cache: bool = True,
         seed: int = 42,
     ) -> None:
-        os.environ["HF_HUB_OFFLINE"] = "1"
-        os.environ["TRANSFORMERS_OFFLINE"] = "1"
-        try:
-            import huggingface_hub.constants as _hf_const
-            _hf_const.HF_HUB_OFFLINE = True
-        except Exception:
-            pass
         from pathlib import Path as _Path
         from laya.agent import Agent
         import laya.train as lt
 
-        # Resolve complete local snapshot if offline cache contains partial revisions
-        resolved_model_id = model_id
-        if not os.path.isdir(model_id):
-            _cache_root = _Path.home() / ".cache" / "huggingface" / "hub" / f"models--{model_id.replace('/', '--')}" / "snapshots"
+        # Resolve local directory (LAYA_MODEL_PATH or explicit path) or cached HF snapshot
+        env_model_path = os.environ.get("LAYA_MODEL_PATH", "").strip()
+        resolved_model_id = env_model_path if (env_model_path and os.path.isdir(env_model_path)) else model_id
+        found_local = os.path.isdir(resolved_model_id)
+        if not found_local:
+            _cache_root = _Path.home() / ".cache" / "huggingface" / "hub" / f"models--{resolved_model_id.replace('/', '--')}" / "snapshots"
             if _cache_root.is_dir():
                 for _snap in sorted(_cache_root.iterdir(), reverse=True):
                     if (_snap / "model.safetensors").exists() and (_snap / "rl_agent_config.json").exists():
                         resolved_model_id = str(_snap)
+                        found_local = True
                         break
+
+        # Enable offline mode only when a complete local checkpoint is already available
+        if found_local or os.environ.get("HF_HUB_OFFLINE") == "1":
+            os.environ["HF_HUB_OFFLINE"] = "1"
+            os.environ["TRANSFORMERS_OFFLINE"] = "1"
+            try:
+                import huggingface_hub.constants as _hf_const
+                _hf_const.HF_HUB_OFFLINE = True
+            except Exception:
+                pass
 
         if device is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"

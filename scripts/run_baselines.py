@@ -591,8 +591,9 @@ def _run_chronos_bolt_offline_safe(
         return results
 
     os.environ["HF_HUB_OFFLINE"] = "1"
+    offline_only = os.environ.get("HF_HUB_OFFLINE") == "1"
     pipe = ChronosBoltPipeline.from_pretrained(
-        "amazon/chronos-bolt-base", device_map="cuda", dtype=torch.bfloat16, local_files_only=True
+        "amazon/chronos-bolt-base", device_map="cuda", dtype=torch.bfloat16, local_files_only=offline_only
     )
     for name in todo:
         ds = datasets[name]

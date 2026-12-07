@@ -136,9 +136,137 @@ All evaluations obey the strict causal day-ahead contract in `protocol.json`: ho
 
 ---
 
+## Foundation Model (TSFM) Installation & Checkpoints
+
+All GPU experiments were verified on **Python 3.10 + PyTorch 2.5.1 (CUDA 12.4)** on a single NVIDIA RTX 4060 Ti (16 GB VRAM; live TSFM-Harness uses only `1.08–2.07 GB` VRAM).
+
+### 1. Install PyTorch (CUDA) and Shared Hugging Face Stack
+
+```bash
+# Install CUDA-matched PyTorch (adjust cu124 to match your driver)
+pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu124
+
+# Shared Hugging Face runtime dependencies
+pip install transformers==4.57.6 huggingface-hub>=0.30 accelerate>=1.0 safetensors>=0.4 einops>=0.8
+```
+
+### 2. Install Frozen TSFM Backbones
+
+| Backbone | Role in Paper | Pip Package (Verified) | Hugging Face Model ID | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Chronos-2** | Primary covariate-aware backbone | `chronos-forecasting==2.2.2` | `amazon/chronos-2` | Supports past + known-future covariates (`1.08 GB` VRAM) |
+| **Chronos-Bolt Base** | Cross-backbone & Tier-3 baseline | `chronos-forecasting==2.2.2` | `amazon/chronos-bolt-base` | Univariate, loaded in `bfloat16` |
+| **TimesFM-3.0 (330M)** | Cross-backbone & Tier-3 baseline | `timesfm==3.0.2` | `google/timesfm-3.0-pytorch` | Exposes `from timesfm3 import TimesFM3Forecaster` |
+| **TimesFM-2.5 (200M)** | Optional Tier-3 baseline | Source install (`TIMESFM_SRC`) | `google/timesfm-2.5-200m-pytorch` | Clone [google-research/timesfm](https://github.com/google-research/timesfm) and export `TIMESFM_SRC=/path/to/timesfm/src` |
+| **Sundial (128M)** | Optional Tier-3 baseline | `transformers==4.57.6` | `thuml/sundial-base-128m` | Loaded via `AutoModelForCausalLM(..., trust_remote_code=True)` |
+
+Install the primary backbones in one command:
+
+```bash
+pip install chronos-forecasting==2.2.2 timesfm==3.0.2
+# Optional: only required for scripts/run_lora_comparison.py
+pip install peft>=0.14
+```
+
+### 3. Pre-Download Checkpoints & Verify Backbone Loading
+
+Checkpoints download automatically on first run. For servers behind a mirror or before entering offline mode, pre-download via `huggingface-cli`:
+
+```bash
+# Optional mirror for restricted networks:
+# export HF_ENDPOINT=https://hf-mirror.com
+
+huggingface-cli download amazon/chronos-2
+huggingface-cli download amazon/chronos-bolt-base
+huggingface-cli download google/timesfm-3.0-pytorch
+```
+
+Quick smoke test for `Chronos-2`:
+
+```python
+import numpy as np
+from chronos import Chronos2Pipeline
+
+pipe = Chronos2Pipeline.from_pretrained("amazon/chronos-2", device_map="cuda")
+print("Chronos-2 loaded successfully on CUDA.")
+```
+
+---
+
+## Laya (421M Pretrained Decision Model) Deployment
+
+Stage 3 (**Continual Time-of-Day Decision Control**) uses the frozen pretrained 421M decision model [`convaiinnovations/laya`](https://huggingface.co/convaiinnovations/laya) (395M ModernBERT-large encoder + 2-layer Transformer decision head, Apache-2.0) paired with our zero-initialized 71K-parameter continual bottleneck adapter (`chrono_harness/plane_c_laya_v2.py`).
+
+### 1. Install Laya and Download Checkpoint
+
+```bash
+pip install laya==0.5.6
+
+# Optional: pre-download checkpoint to default HF cache or a local directory
+huggingface-cli download convaiinnovations/laya
+# Or download to a standalone deployment folder for air-gapped servers:
+huggingface-cli download convaiinnovations/laya --local-dir ./models/laya
+```
+
+> **Critical Deployment Flag (`vegaml=False`):** Always instantiate Laya with `vegaml=False` (already enforced inside `LayaContinualControllerV2` and `LayaDecisionAdapter`) so it loads the 421M ModernBERT-large backbone rather than the 0.8B VegaAgent default.
+
+### 2. Three Supported Deployment Modes
+
+| Deployment Mode | Peak VRAM | Latency (RTX 4060 Ti) | Laya Required? | Recommended Scenario |
+| :--- | :---: | :---: | :---: | :--- |
+| **Full Stage 3 (Online GPU)** | `2.07 GB` | `128.7 ms/day` (`123.7 ms` weekly update) | Yes (`convaiinnovations/laya`) | Highest accuracy (`+4.65%` clean, `+5.59%` Year-2), cross-domain LODO warm-start |
+| **Air-Gapped / Offline Production** | `2.07 GB` | `128.7 ms/day` | Local dir (`LAYA_MODEL_PATH`) | Industrial intranet servers with zero external internet access |
+| **Deterministic Edge Mode (`Det`)** | `1.08 GB` | `51.1 ms/day` | **No** | Sub-2 GB edge GPUs (`+4.08%`, retaining 88% of full Laya gain) |
+
+#### Mode A: Standard GPU Deployment (Online / Cached)
+
+```python
+from chrono_harness.plane_c_laya_v2 import LayaContinualControllerV2
+
+ctrl = LayaContinualControllerV2(
+    model_id="convaiinnovations/laya",  # auto-uses local HF cache if present
+    device="cuda",                      # falls back to "cpu" if CUDA unavailable
+    bottleneck_dim=32,                  # 70,917 trainable adapter parameters
+    rlcd_weight=0.05,
+    k_update=7,
+)
+print(f"Laya loaded (d_model={ctrl.d_model}, trainable_params={ctrl.count_continual_params()})")
+```
+
+#### Mode B: Air-Gapped / Offline Industrial Deployment
+
+After copying the downloaded `./models/laya` (and Hugging Face cache for Chronos-2) onto an offline server, set:
+
+```bash
+# Linux / macOS
+export LAYA_MODEL_PATH=/opt/models/laya
+export HF_HUB_OFFLINE=1
+
+# Windows PowerShell
+$env:LAYA_MODEL_PATH = "C:\models\laya"
+$env:HF_HUB_OFFLINE = "1"
+```
+
+`LayaContinualControllerV2` automatically detects `LAYA_MODEL_PATH` (or complete snapshots under `~/.cache/huggingface/hub/models--convaiinnovations--laya/snapshots/`) and disables all outbound Hugging Face network calls.
+
+#### Mode C: Lightweight Deterministic Edge Mode (No Laya Dependency)
+
+If deploying on a sub-2 GB VRAM edge device without installing `laya`, set `use_laya=False` when constructing `Phase5Chronos2Harness`:
+
+```python
+from chrono_harness.phase5_chronos2_harness import Phase5Chronos2Harness
+
+harness_edge = Phase5Chronos2Harness(
+    profile=domain_profile,
+    use_laya=False,  # runs Stage 1 + Stage 2 deterministic anchor + TailACI (1.08 GB VRAM)
+)
+```
+
+---
+
 ## Full End-to-End GPU Reproduction
 
-To re-run live GPU experiments from scratch, install PyTorch (CUDA) plus the optional TSFM/Laya packages listed in `requirements.txt` (`chronos-forecasting`, `timesfm`, `laya`, `transformers`, `huggingface-hub`; if running local TimesFM-2.5 from source, optionally export `TIMESFM_SRC=/path/to/timesfm/src`).
+Once the frozen TSFM backbones and (optionally) Laya are installed above, run any experiment from the repository root:
 
 | Research Question | Experiment | Command |
 | :--- | :--- | :--- |

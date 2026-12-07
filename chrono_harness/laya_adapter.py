@@ -85,8 +85,22 @@ class LayaDecisionAdapter:
         k_update: int = 30,
         seed: int = 42,
     ) -> None:
-        os.environ["HF_HUB_OFFLINE"] = "1"
+        from pathlib import Path as _Path
         from laya.agent import Agent
+
+        env_model_path = os.environ.get("LAYA_MODEL_PATH", "").strip()
+        resolved_model_id = env_model_path if (env_model_path and os.path.isdir(env_model_path)) else model_id
+        found_local = os.path.isdir(resolved_model_id)
+        if not found_local:
+            _cache_root = _Path.home() / ".cache" / "huggingface" / "hub" / f"models--{resolved_model_id.replace('/', '--')}" / "snapshots"
+            if _cache_root.is_dir():
+                for _snap in sorted(_cache_root.iterdir(), reverse=True):
+                    if (_snap / "model.safetensors").exists() and (_snap / "rl_agent_config.json").exists():
+                        resolved_model_id = str(_snap)
+                        found_local = True
+                        break
+        if found_local or os.environ.get("HF_HUB_OFFLINE") == "1":
+            os.environ["HF_HUB_OFFLINE"] = "1"
 
         if device is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -98,7 +112,7 @@ class LayaDecisionAdapter:
         self.seed = seed
 
         # Mandatory: vegaml=False (use 421M ModernBERT-large, never 0.8B VegaAgent default)
-        self.agent = Agent(model_id, vegaml=False, device=device)
+        self.agent = Agent(resolved_model_id, vegaml=False, device=device)
         self.model = self.agent.model
         self.tok = getattr(self.agent, "tok", None) or getattr(self.agent, "tokenizer")
         self.max_len = int(getattr(self.agent, "max_len", 512))

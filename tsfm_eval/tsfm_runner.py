@@ -746,7 +746,8 @@ def run_sundial_all(
         torch.cuda.reset_peak_memory_stats()
     print(f"[Sundial-128M] Loading thuml/sundial-base-128m on CUDA for {len(todo)} datasets (total_h={total_h})...")
     t_load = time.time()
-    model = AutoModelForCausalLM.from_pretrained("thuml/sundial-base-128m", trust_remote_code=True, local_files_only=True).to("cuda")
+    offline_only = os.environ.get("HF_HUB_OFFLINE") == "1"
+    model = AutoModelForCausalLM.from_pretrained("thuml/sundial-base-128m", trust_remote_code=True, local_files_only=offline_only).to("cuda")
     model.eval()
     print(f"[Sundial-128M] Loaded in {time.time() - t_load:.1f}s.")
 

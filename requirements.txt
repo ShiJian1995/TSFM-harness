@@ -1,4 +1,4 @@
-# Core CPU requirements (sufficient for unit tests + reproducing all tables & figures from results/*.csv)
+# Core CPU requirements (unit tests + reproducing all paper tables & figures from results/*.csv)
 numpy>=1.24,<3.0
 pandas>=2.0
 scipy>=1.11
@@ -7,12 +7,14 @@ matplotlib>=3.7
 pyod>=1.1
 ruptures>=1.1
 
-# Optional: GPU deep baselines, frozen TSFM backbones, and Stage 3 continual decision controller
-# Install a CUDA-matched PyTorch build first: https://pytorch.org/get-started/locally/
-# torch>=2.2
-# transformers>=4.45
-# huggingface-hub>=0.24
-# chronos-forecasting>=2.0   # Chronos-2 & Chronos-Bolt backbones
-# timesfm>=2.0               # TimesFM-2.5 / TimesFM-3.0 backbones
-# laya                       # Frozen 421M pretrained decision controller (convaiinnovations/laya)
-# peft>=0.12                 # Only needed for scripts/run_lora_comparison.py
+# Optional GPU stack (tested on Python 3.10 + CUDA 12.4)
+# 1. Install CUDA-matched PyTorch first: https://pytorch.org/get-started/locally/
+#    pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu124
+# 2. Frozen TSFM backbones & Hugging Face ecosystem:
+#    pip install transformers==4.57.6 huggingface-hub>=0.30 accelerate>=1.0 safetensors>=0.4 einops>=0.8
+#    pip install chronos-forecasting==2.2.2     # Chronos-2 & Chronos-Bolt Base
+#    pip install timesfm==3.0.2                 # TimesFM-3.0 (module: timesfm3)
+# 3. Stage 3 pretrained decision controller (optional; omit for 1.08 GB Deterministic Edge Mode):
+#    pip install laya==0.5.6                    # convaiinnovations/laya (421M ModernBERT-large, vegaml=False)
+# 4. LoRA comparison baseline only (scripts/run_lora_comparison.py):
+#    pip install peft>=0.14
