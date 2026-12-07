@@ -340,7 +340,7 @@ TSFM-Harness/
 ├── protocol.json                   # Strict causal operational contract
 ├── requirements.txt                # CPU core + verified GPU dependency specs
 ├── pyproject.toml                  # Python package metadata
-└── LICENSE                         # Apache-2.0
+└── LICENSE                         # MIT
 ```
 
 ---
@@ -364,4 +364,4 @@ TSFM-Harness/
 
 ## 9. License
 
-Released under the [Apache License 2.0](LICENSE).
+Released under the [MIT License](LICENSE).
