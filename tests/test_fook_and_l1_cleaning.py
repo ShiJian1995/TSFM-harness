@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -30,7 +31,9 @@ class TestFOOKAndL1Cleaning(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.proto = load_protocol(ROOT / "protocol.json")
-        cls.datasets = build_datasets(cls.proto)
+        src = Path(os.environ.get("OPSD_CSV_PATH") or cls.proto["dataset"]["source_path"])
+        ett = Path(os.environ.get("ETTM2_CSV_PATH") or cls.proto["dataset"].get("ettm2_path", ""))
+        cls.datasets = build_datasets(cls.proto) if (src.exists() and ett.exists()) else None
 
     def test_computus_eu_holidays(self) -> None:
         # Ascension Day 2018-05-10, May Day 2019-05-01, Good Friday 2019-04-19, Easter Monday 2019-04-22
@@ -41,6 +44,8 @@ class TestFOOKAndL1Cleaning(unittest.TestCase):
             self.assertFalse(_is_eu_holiday_or_bridge(np.datetime64(d_str)), f"Expected non-holiday: {d_str}")
 
     def test_probe1_v2_spike_recall_and_zero_clean_fps(self) -> None:
+        if self.datasets is None:
+            self.skipTest("Optional raw OPSD/ETTm2 CSVs not found; set OPSD_CSV_PATH and ETTM2_CSV_PATH to run.")
         # 1. Verify 6/6 injected spike edge recall on DE_Load_DriftFault
         ds_st = self.datasets["DE_Load_DriftFault"]
         nbs = GRID_TOPOLOGY["DE_Load_DriftFault"]
@@ -77,6 +82,8 @@ class TestFOOKAndL1Cleaning(unittest.TestCase):
             self.assertEqual(fp_count, 0, f"Unexpected {fp_count} FPs on clean dataset {name}")
 
     def test_solar_night_zero_and_physics_check(self) -> None:
+        if self.datasets is None:
+            self.skipTest("Optional raw OPSD/ETTm2 CSVs not found; set OPSD_CSV_PATH and ETTM2_CSV_PATH to run.")
         ds = self.datasets["BE_Solar"]
         kernel = FOOKOntologyKernel("BE_Solar", "Solar", use_ontology_mask=True)
         ctx = ds.contexts[10]  # Winter January: clear nighttime zero hours

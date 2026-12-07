@@ -1,6 +1,7 @@
 # Core CPU requirements (unit tests + reproducing all paper tables & figures from results/*.csv)
 numpy>=1.24,<3.0
 pandas>=2.0
+pyarrow>=14.0
 scipy>=1.11
 scikit-learn>=1.3
 matplotlib>=3.7

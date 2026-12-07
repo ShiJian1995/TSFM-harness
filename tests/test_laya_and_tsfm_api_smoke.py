@@ -7,7 +7,14 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-import torch
+
+try:
+    import torch
+    import laya as _laya_pkg  # noqa: F401
+    _HAS_LAYA = True
+except ImportError:
+    torch = None
+    _HAS_LAYA = False
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -24,6 +31,8 @@ from chrono_harness.laya_adapter import (
 class TestLayaAdapterSmoke(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        if not _HAS_LAYA:
+            raise unittest.SkipTest("Optional packages 'torch' and 'laya' not installed; skipping Laya smoke tests.")
         device = "cuda" if torch.cuda.is_available() else "cpu"
         cls.adapter = LayaDecisionAdapter(device=device, k_update=1, seed=42)
 
